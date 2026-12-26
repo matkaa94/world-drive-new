@@ -133,13 +133,15 @@
     #ghost-btn[hidden] { display: none !important; }
     #ghost-ico { position: relative; font-size: 26px; line-height: 1; margin-top: -8px; }
     #ghost-sec { position: absolute; bottom: 9px; left: 0; right: 0; text-align: center; font: 700 11px InterVar, system-ui, sans-serif; color: #dff3ff; text-shadow: 0 1px 3px #000; }
-    #ghost-btn.g-ready { --gc: #9fdcff; animation: ghostReady 1.8s ease-in-out infinite; }
+    #ghost-btn.g-ready { --gc: #9fdcff; }
+    /* the glow is painted once and only its opacity moves: a moving box-shadow is painted again in every frame */
+    #ghost-btn.g-ready::after { content: ''; position: absolute; inset: 0; border-radius: 50%; pointer-events: none; box-shadow: 0 0 14px rgba(159,220,255,.6); opacity: 0; animation: ghostReady 1.8s ease-in-out infinite; }
     #ghost-btn.g-on { --gc: #7fe8ff; box-shadow: 0 0 18px rgba(127,232,255,.75); }
     #ghost-btn.g-on #ghost-ico { animation: ghostBob .6s ease-in-out infinite alternate; }
     #ghost-btn.g-cd { --gc: rgba(159,220,255,.45); }
     #ghost-btn.g-cd #ghost-ico { opacity: .4; filter: grayscale(1); }
     #ghost-btn.press { transform: scale(.94); }
-    @keyframes ghostReady { 50% { box-shadow: 0 0 14px rgba(159,220,255,.6); } }
+    @keyframes ghostReady { 50% { opacity: 1; } }
     @keyframes ghostBob { to { transform: translateY(-3px); } }
     body.phone #ghost-btn { right: calc(max(12px, env(safe-area-inset-right)) + 136px); bottom: 93px; width: 58px; height: 58px; }
     body.phone.ctl-split #ghost-btn { bottom: 188px; right: calc(max(14px, env(safe-area-inset-right)) + 140px); }
@@ -369,7 +371,7 @@
     #career-chip { display: flex; align-items: center; justify-content: flex-end; gap: 7px; margin-bottom: 4px; font-size: 13px; }
     
     #cc-bar { position: relative; width: 74px; height: 6px; border-radius: 3px; background: rgba(8,13,28,.6); border: 1px solid rgba(130,185,255,.35); overflow: hidden; }
-    #cc-fill { position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: linear-gradient(90deg, var(--gold), #ffe08a); transition: width .35s ease; }
+    #cc-fill { position: absolute; left: 0; top: 0; bottom: 0; width: 100%; transform: scaleX(0); transform-origin: 0 50%; background: linear-gradient(90deg, var(--gold), #ffe08a); transition: transform .35s ease; }
     #cc-money { font-weight: 700; color: #fff; min-width: 48px; }
     /* tap/click the chip to open skill tree, upgrades and profile (#hud is pointer-events:none) */
     #career-chip { pointer-events: auto; cursor: pointer; touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent;
@@ -404,7 +406,7 @@
     body.phone #fuel-hud { padding: 1px 6px; }
     #fuel-ico { font-size: 12px; line-height: 1; }
     #fuel-bar { flex: 1; height: 6px; border-radius: 3px; background: rgba(8,13,28,.7); border: 1px solid var(--line); overflow: hidden; }
-    #fuel-fill { display: block; height: 100%; width: 100%; background: linear-gradient(90deg, #4fb36f, #a8e07a); transition: width .3s; }
+    #fuel-fill { display: block; height: 100%; width: 100%; transform-origin: 0 50%; background: linear-gradient(90deg, #4fb36f, #a8e07a); transition: transform .3s; }
     #fuel-hud.low #fuel-fill { background: linear-gradient(90deg, #e0503a, #f0a040); }
     #fuel-hud.low { animation: wdBlink 1s steps(2) infinite; }
     #fuel-l { min-width: 52px; white-space: nowrap; text-align: right; font-variant-numeric: tabular-nums; }
@@ -2180,6 +2182,16 @@ renderer.info.autoReset = false;
 // Reading the shader log back makes the browser wait until the graphics card is done with it: 10-20 ms each time a new
 // kind of object comes into view. For looking for shader mistakes: __WD_SHADER_CHECK = true before the page loads.
 renderer.debug.checkShaderErrors = !!window.__WD_SHADER_CHECK;
+// Solid things are drawn shader by shader. three.js sorts them by material only, so it changed the shader almost every
+// time, and each change sends all lamp and fog values again: the biggest single cost of a frame on a phone.
+// The shader number of a material is looked up once per 32 frames.
+let sortEpoch = 0;
+function shaderNo(m) {
+  if (m._shAt !== sortEpoch) { const p = renderer.properties.get(m).currentProgram; m._shAt = sortEpoch; m._shNo = p ? p.id : 0; }
+  return m._shNo;
+}
+renderer.setOpaqueSort((a, b) => a.groupOrder - b.groupOrder || a.renderOrder - b.renderOrder || shaderNo(a.material) - shaderNo(b.material)
+  || a.material.id - b.material.id || a.materialVariant - b.materialVariant || a.z - b.z || a.id - b.id);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFShadowMap;
 if ('useLegacyLights' in renderer) renderer.useLegacyLights = false;
@@ -4654,9 +4666,10 @@ const fogCullStats = { tiles: 0, terrain: 0 };
 // A square that comes out of the fog, or that is new, is grouped first and shown then. It used to be shown in up to 100
 // loose pieces, all of them sent to the graphics card, and again as a group 1.5 s later: while driving the picture had
 // about twice the draw calls of standing still. The fog end hides the short wait.
-// Grouping first costs building time. With slow frames or a long queue (after a jump to another place) the squares
-// themselves matter more: show them at once and group them later, as before.
-function groupFirst() { return TILE_BATCH.on && layersOn() && mode === 'play' && jobFrame.ema < 24 && meshJobQ.length < 24; }
+// Grouping first costs building time. With very slow frames or a long queue (after a jump to another place) the squares
+// themselves matter more: show them at once and group them later. Phones at 15-30 FPS need the grouping most: loose
+// squares mean three times the draw calls.
+function groupFirst() { return TILE_BATCH.on && layersOn() && mode === 'play' && jobFrame.ema < 80 && meshJobQ.length < 80; } // a jump queues several hundred jobs, fast driving about 60
 function holdForGroup(key, g) {
   const ud = g.userData;
   if (!groupFirst() || ud.batches || ud.batchBusy || ud.redrapeQueued) return false;
@@ -4682,7 +4695,7 @@ function fogCullTiles(cx, cz) {
     if (!ud.kxz) ud.kxz = key.split(',').map(Number);
     const d = edgeD(ud.kxz[0], ud.kxz[1]);
     const cull = ud.fogCulled ? d > D - 40 : d > D;
-    if (cull !== !!ud.fogCulled) { ud.fogCulled = cull; ud.holdAt = 0; g.visible = !cull && !holdForGroup(key, g); }
+    if (cull !== !!ud.fogCulled) { ud.fogCulled = cull; ud.holdAt = 0; g.visible = !cull && !(d > 150 && holdForGroup(key, g)); } // near the car never: an empty square is worse
     else if (ud.holdAt && performance.now() - ud.holdAt > 2500) { ud.holdAt = 0; g.visible = !cull; } // never held back longer than that
     if (cull) nt++;
   }
@@ -5200,7 +5213,7 @@ function tileUpkeep() {
     if (ud.batchBusy) continue;
     const sig = tileBatchSig(g);
     if (sig !== ud.batchSig) { trimBatches(g); ud.batchSig = tileBatchSig(g); continue; }
-    if ((!ud.batches || ud.batchMore) && !ud.fogCulled && !ud.redrapeQueued && now - (ud.batchAt || 0) > TILE_BATCH.quietMs * (jobFrame.ema < 24 ? 1 : 2) && meshJobQ.length < 4) {
+    if ((!ud.batches || ud.batchMore) && !ud.fogCulled && !ud.redrapeQueued && now - (ud.batchAt || 0) > TILE_BATCH.quietMs * (jobFrame.ema < 80 ? 1 : 2) && (meshJobQ.length < 4 || (jobFrame.ema < 80 && meshJobQ.length < 80 && !meshJobQ.some((f) => f._name === 'batch')))) {
       if (batchTileGroups(g).length) { ud.batchBusy = true; enqueueMeshJob(() => { if (chunks.get(key) === g) batchTile(g, key); }, key, 'batch'); return; }
       ud.batchAt = now + 5000; ud.batchMore = false;
     }
@@ -5787,7 +5800,7 @@ function renderGpsHud() {
   const sign = $('gps-sign');
   const dist = $('gps-dist');
   const old = $('gps-line');
-  if (old) { setHid(old, true); setTxt(old, ''); }
+  if (old && !gps.dest) { setHid(old, true); setTxt(old, ''); }
   const tank = $('fuel-hud'), toFuel = fuelRouted();
   if (tank && tank.classList.contains('routing') !== toFuel) { tank.classList.toggle('routing', toFuel); tank.setAttribute('aria-pressed', String(toFuel)); careerHud(true); }
   if (!hud) return;
@@ -5799,10 +5812,14 @@ function renderGpsHud() {
   const key = kind + '|' + turn + '|' + end + '|' + toFuel;
   if (hud._k === key) return;
   hud._k = key;
-  if (sign) sign.innerHTML = gpsSignSvg(kind);
-  if (dist) dist.textContent = turn;
-  const e = $('gps-end');
-  if (e) { e.innerHTML = ico(toFuel ? 'fuel' : 'flag'); e.append(end); e.title = 'Distance to ' + gps.dest.label; }
+  // the pictures only when they change: the metres change several times a second
+  if (sign && sign._k !== kind) { sign._k = kind; sign.innerHTML = gpsSignSvg(kind); }
+  if (dist) setTxt(dist, turn);
+  const e = $('gps-end'), pic = toFuel ? 'fuel' : 'flag';
+  if (e) {
+    if (e._k !== pic || !e._t) { e._k = pic; e.innerHTML = ico(pic); e.append(e._t = document.createTextNode('')); }
+    e._t.data = end; e.title = 'Distance to ' + gps.dest.label;
+  }
 }
 
 function nearestRoadIn(x, z, rows) {
@@ -7570,7 +7587,9 @@ function nextMeshJobIndex() {
       d = Math.hypot((ix + 0.5) * CHUNK - drive.x, (iz + 0.5) * CHUNK - drive.z);
       dcache.set(k, d);
     }
-    if (d < bestD) { bestD = d; best = i; }
+    // grouping a square that is already on screen can wait for the unbuilt ones around it, but not for ever
+    const w = meshJobQ[i]._name === 'batch' ? d + 250 : d;
+    if (w < bestD) { bestD = w; best = i; }
   }
   return best;
 }
@@ -7593,11 +7612,12 @@ function meshJobBudget() {
   const room = Math.max(2.5, Math.min(8, jobFrame.best - jobFrame.work - 2));
   if (meshJobQ.length <= 4) return Math.min(5, room);
   const i = nextMeshJobIndex(), k = meshJobQ[i] && meshJobQ[i]._key;
-  // Slow devices get a share of their long frames: 3 ms out of 100 took a minute to fill the view after a jump.
-  const slow = jobFrame.ema > 40 ? jobFrame.ema : 0;
-  if (!k || chunkKeyDist(k) < 320) return Math.max(8, slow * 0.25); // the car is about to reach it: build it now
+  // Very slow devices (under ~12 FPS) get a share of their long frames: 3 ms out of 100 took a minute to fill the view
+  // after a jump. Not at 15-30 FPS: there the share made every frame of a phone longer while driving.
+  const slow = jobFrame.ema > 80 ? jobFrame.ema : 0, d = k ? chunkKeyDist(k) : 0;
+  if (d < 320) return Math.max(jobFrame.ema > 26 && d > 200 ? 6 : 8, slow * 0.25); // the car is about to reach it: build it now
   if (jobFrame.ema < 18) return room;
-  return slow ? slow * 0.12 : Math.min(room, jobFrame.ema > 26 ? 3 : 5);
+  return slow ? slow * 0.12 : Math.min(room, jobFrame.ema > 26 ? 4 : 5);
 }
 function pumpMeshJobs(budgetMs) {
   const t0 = performance.now();
@@ -11547,7 +11567,8 @@ function updateStreamFog(dt) {
       const d = Math.hypot(ex, ez);
       if (d >= best) continue;
       const g = chunks.get(i + ',' + j);
-      const built = g && g.userData.ready && (g.visible || g.userData.fogCulled) && !meshJobQ.some((f) => f._key === i + ',' + j);
+      // a square that is only being grouped is finished: the fog must not move in front of it
+      const built = g && g.userData.ready && (g.visible || g.userData.fogCulled || g.userData.holdAt) && !meshJobQ.some((f) => f._name !== 'batch' && f._key === i + ',' + j);
       if (!built) best = d;
     }
     streamFog.target = Math.max(260, best + 60);
@@ -17606,7 +17627,7 @@ function careerHud(force) {
   ccLast = key;
   if ($('cc-lvl')) {
     $('cc-lvl').textContent = String(career.lvl);
-    $('cc-fill').style.width = Math.min(100, career.xp / need * 100).toFixed(1) + '%';
+    $('cc-fill').style.transform = 'scaleX(' + Math.min(1, career.xp / need).toFixed(3) + ')';
     $('cc-money').textContent = '€' + career.money.toLocaleString('en');
     $('cc-sp').hidden = !(career.sp > 0); $('cc-sp').innerHTML = spIco(career.sp);
     $('cc-pack').hidden = career.sp > 0 || !packFreeReady();
@@ -17614,7 +17635,7 @@ function careerHud(force) {
   }
   const f = fuelNow(), t = tankL();
   if ($('fuel-fill')) {
-    $('fuel-fill').style.width = (f / t * 100).toFixed(1) + '%';
+    $('fuel-fill').style.transform = 'scaleX(' + Math.max(0, Math.min(1, f / t)).toFixed(3) + ')';
     $('fuel-l').textContent = (f < 9.95 ? f.toFixed(1) : Math.round(f)) + ' / ' + Math.round(t) + ' L';
     const tip = 'Fuel: ' + f.toFixed(1) + ' L left of a ' + Math.round(t) + ' L tank. ' + (fuelRouted() ? 'Click to clear the route' : 'Click for the way to the nearest gas station');
     $('fuel-hud').title = tip; $('fuel-hud').setAttribute('aria-label', tip);
@@ -24235,6 +24256,7 @@ function updateStreetLights(dusk, night) {
   }
   lampSpots.forEach((sp, i) => {
     const q = pts[i];
+    sp.visible = i < nShadow; // depends on the graphics setting only (see lampShadows): one that never shines still costs in every shader
     sp.castShadow = i < nShadow; sp.shadow.autoUpdate = night && !!q;
     if (night && i < nShadow && q) {
       const y = groundY(q.x, q.z);
@@ -26474,7 +26496,7 @@ function updateGpsNav(forceReroute) {
     gps.turnM = 0;
     gps.instr = 'Arrived';
     gps.sign = 'arrive';
-    if (gEl) { gEl.hidden = true; }
+    if (gEl) setHid(gEl, true);
     renderGpsHud();
     return;
   }
@@ -26483,7 +26505,7 @@ function updateGpsNav(forceReroute) {
     gps.instr = gps.fail || 'No through-road route';
     gps.sign = 'straight';
     gps.remain = Math.hypot(drive.x - gps.dest.x, drive.z - gps.dest.z);
-    if (gEl) { gEl.hidden = true; }
+    if (gEl) setHid(gEl, true);
     renderGpsHud();
     return;
   }
@@ -26492,7 +26514,7 @@ function updateGpsNav(forceReroute) {
     gps.turnM = null;
     gps.sign = 'arrive';
     gps.instr = gps.sign + ' ' + fmtGpsM(gps.remain);
-    if (gEl) { gEl.hidden = true; }
+    if (gEl) setHid(gEl, true);
     renderGpsHud();
     return;
   }
@@ -26522,7 +26544,7 @@ function updateGpsNav(forceReroute) {
   else if (Math.abs(turn.deg) > 150) gps.sign = 'u';
   else gps.sign = turn.deg > 0 ? 'right' : 'left';
   gps.instr = gps.sign + ' ' + fmtGpsM(turn ? turn.dist : remain);
-  if (gEl) { gEl.hidden = true; }
+  if (gEl) setHid(gEl, true);
   renderGpsHud();
 }
 
@@ -26661,7 +26683,7 @@ function updateHUD(dt) {
   }
   updateGpsNav(false);
   gpsArrive();
-  if ((trafficTick & 1) === 0) drawMinimap();
+  if (jobFrame.ema < 30 ? (trafficTick & 1) === 0 : trafficTick % 3 === 0) drawMinimap();
 }
 
 function noiseBuffer(ctx, seconds) {
@@ -26980,7 +27002,8 @@ function updateDynRes(fps) {
     if (++D.low < 3) return;
     D.low = 0;
     if (D.up) { D.up = false; D.wait = Math.min(150, D.wait * 2); } // the last step up was too much: try it less often
-    if (D.from && D.from - D.pr > 0.24 && fps < D.ref * 1.06) { setRenderScale(D.from); D.from = 0; D.off = D.pause; D.pause = Math.min(600, D.pause * 2); return; }
+    // Undone only near 30 FPS sharp: anywhere else a busy street hid the gain, and a phone at 25 FPS went back to full sharpness and 17 FPS.
+    if (D.from && D.from - D.pr > 0.24 && fps < D.ref * 1.06 && fps > 28.5 && fps < 31.5) { setRenderScale(D.from); D.from = 0; D.off = D.pause; D.pause = Math.min(600, D.pause * 2); return; }
     if (D.pr <= D.min + 0.01) return;
     if (!D.from) { D.from = D.pr; D.ref = fps; }
     setRenderScale(Math.max(D.min, D.pr - 0.125));
@@ -27124,12 +27147,35 @@ function perfGpuEstimate() {
   perfHud.geoMB = geo / 1048576; perfHud.texMB = (tex + sm) / 1048576;
   return { geometries: geos.size, textures: texs.size };
 }
+// Two numbers the game's own clock cannot see. `page` = what the browser still does in the same frame after the game is
+// done (texts, layers, handing over the picture): a message sent now is only delivered once that is over.
+// `chip` = time on the graphics card, where the browser gives it out.
+const perfAfter = { ch: null, t: 0, ms: 0, n: 0, ext: undefined, q: null, busy: false, open: false, gpu: 0, gn: 0 };
+function perfChip(start) {
+  const P = perfAfter, gl = renderer.getContext();
+  if (P.ext === undefined) P.ext = gl.getExtension('EXT_disjoint_timer_query_webgl2');
+  if (!P.ext) return;
+  if (!start) { if (P.open) { gl.endQuery(P.ext.TIME_ELAPSED_EXT); P.open = false; } return; }
+  if (P.busy) {
+    if (!gl.getQueryParameter(P.q, gl.QUERY_RESULT_AVAILABLE)) return;
+    if (!gl.getParameter(P.ext.GPU_DISJOINT_EXT)) { P.gpu += gl.getQueryParameter(P.q, gl.QUERY_RESULT) / 1e6; P.gn++; }
+    P.busy = false;
+  }
+  P.q = P.q || gl.createQuery();
+  gl.beginQuery(P.ext.TIME_ELAPSED_EXT, P.q); P.busy = P.open = true;
+}
+function perfPage() {
+  const P = perfAfter;
+  if (!P.ch) { P.ch = new MessageChannel(); P.ch.port1.onmessage = () => { P.ms += performance.now() - P.t; P.n++; }; }
+  P.t = performance.now(); P.ch.port2.postMessage(0);
+}
 function perfHudFrame(loopT0, loopT1, rT0) {
   if (!settings.perfHud || mode !== 'play') { perfHud.t0 = 0; return; }
   const ph = perfHud;
   if (!ph.el) ph.el = $('perf-hud');
   if (!ph.t0) { ph.t0 = loopT0; ph.last = loopT0; ph.n = ph.work = ph.js = ph.render = ph.worst = 0; ph.frames.length = 0; return; }
   const frameMs = loopT0 - ph.last; ph.last = loopT0;
+  perfPage();
   ph.n++; ph.work += loopT1 - loopT0; ph.js += rT0 - loopT0; ph.render += loopT1 - rT0;
   ph.frames.push(frameMs); if (frameMs > ph.worst) ph.worst = frameMs;
   const span = loopT1 - ph.t0;
@@ -27150,11 +27196,13 @@ function perfHudFrame(loopT0, loopT1, rT0) {
   ph.el.innerHTML =
     '<b>FPS</b> <span class="' + cls(fpsNow, 55, 30) + '">' + fpsNow.toFixed(0) + '</span> · 1% low ' + (low1 ? (1000 / low1).toFixed(0) : '–') + ' · worst ' + ph.worst.toFixed(0) + ' ms\n' +
     '<b>Frame</b> ' + (span / n).toFixed(1) + ' ms · game ' + (ph.work / n).toFixed(1) + ' (logic ' + (ph.js / n).toFixed(1) + ' / draw ' + (ph.render / n).toFixed(1) + ')\n' +
+    '<b>Then</b> page ' + (perfAfter.n ? (perfAfter.ms / perfAfter.n).toFixed(1) : '–') + ' ms · chip ' + (perfAfter.gn ? (perfAfter.gpu / perfAfter.gn).toFixed(1) + ' ms' : 'n/a') + '\n' +
     '<b>CPU</b> ~' + cpu.toFixed(0) + '% <b>RAM</b> ' + heap + ' <b>GPU</b> ~' + gpuMB.toFixed(0) + ' MB\n' +
     '<b>Draw</b> ' + info.calls + ' calls · ' + (info.triangles / 1000).toFixed(0) + 'k tris · ' + chunks.size + ' tiles · ' + traffic.length + ' cars\n' +
     '<b>Map</b> ' + tileFix.stat.ok + ' of ' + tileFix.stat.n + ' squares complete' + (tileFix.repaired ? ' · ' + tileFix.repaired + ' repaired' : '') + '\n' +
     '<b>Net</b> ' + (dl / 1048576).toFixed(1) + ' MB · ' + Math.round(innerWidth * pr) + '×' + Math.round(innerHeight * pr) + ' ' + settings.graphics + (renderer.shadowMap.enabled ? ' +shadows' : '');
   ph.stats = { fps: +fpsNow.toFixed(1), low1: low1 ? +(1000 / low1).toFixed(1) : 0, frameMs: +(span / n).toFixed(2), gameMs: +(ph.work / n).toFixed(2), logicMs: +(ph.js / n).toFixed(2), renderMs: +(ph.render / n).toFixed(2), cpuPct: +cpu.toFixed(1), heapMB: mem ? +(mem.usedJSHeapSize / 1048576).toFixed(1) : null, gpuMB: +(ph.geoMB + ph.texMB).toFixed(1), geoMB: +ph.geoMB.toFixed(1), texMB: +ph.texMB.toFixed(1), calls: info.calls, tris: info.triangles, dlMB: +(dl / 1048576).toFixed(2) };
+  perfAfter.ms = perfAfter.n = perfAfter.gpu = perfAfter.gn = 0;
   ph.t0 = loopT1; ph.n = ph.work = ph.js = ph.render = ph.worst = 0; ph.frames.length = 0;
 }
 window.__WD_TEXLIST = () => {
@@ -27311,14 +27359,18 @@ function loop() {
   if (mode === 'play' || mode === 'stream-ready') { updateCarLooks(); tileUpkeep(); } else stillFrame++;
   renderer.shadowMap.autoUpdate = false;
   shadowFrame++;
-  // Phones refresh the sun shadow every 2nd frame even at speed (each refresh is ~250 draw calls in
+  if ((shadowFrame & 31) === 0) sortEpoch++;
+  // Phones refresh the sun shadow every 2nd frame (faint moon shadows every 4th when frames are slow) even at speed (each refresh is ~250 draw calls in
   // town); three keeps the shadow matrix of the last refresh, so shadows only trail by one frame.
-  renderer.shadowMap.needsUpdate = settings.graphics === 'High' || (shadowFrame & 1) === 0 || (!phoneUi && Math.abs(drive.speed) > 22 && dynRes.pr > dynRes.max - 0.01); // a computer already short of time takes every 2nd too
+  renderer.shadowMap.needsUpdate = settings.graphics === 'High' || (shadowFrame & (phoneUi && jobFrame.ema > 26 && !(sun.userData.day > 0.05) ? 3 : 1)) === 0 || (!phoneUi && Math.abs(drive.speed) > 22 && dynRes.pr > dynRes.max - 0.01); // a computer already short of time takes every 2nd too
+  const chip = settings.perfHud && mode === 'play';
+  if (chip) perfChip(true);
   if (mode !== 'play' && (shadowFrame & 31) && document.body.classList.contains('menu-bg')) { /* covered by the menu picture */ }
   else if ((mode === 'loading' && !warmScene.on && (shadowFrame & 31)) || (settleStart.on && shadowFrame % 3)) { /* covered by the loading screen: half of the start went into pictures nobody saw */ }
   else if (mapOpen && map3d.on) { renderer.shadowMap.needsUpdate = false; renderer.render(mapScene, camera); }
   else if (composer && settings.graphics === 'High') composer.render();
   else renderer.render(scene, camera);
+  if (chip) perfChip(false);
   const loopT1 = performance.now();
   perfAcc.render += loopT1 - rT0;
   jobFrame.logic += (Math.min(60, rT0 - loopT0 - pumpMs) - jobFrame.logic) * 0.05; jobFrame.work += (Math.min(60, loopT1 - loopT0 - pumpMs) - jobFrame.work) * 0.05;
