@@ -10,7 +10,11 @@ Nothing a player would notice: "## Next · Internal" with one line that says so.
 Never write anything here that is not true of the live game.
 -->
 
-## Next · Steering that really turns
+## Next · Brighter nights
+- Nights are brighter, most of all on phones: you can see the road beside your headlights, the pavements and the houses. It is still clearly night, with stars, lit windows and a visible headlight beam.
+- The same goes for night in rain, snow and fog. Day and sunset look as before.
+
+## 2.33 · 2026-12-26 · Steering that really turns
 - Full steering turns the car about 75 % more at city speeds, on phones and on computers. At 100 km/h the car now gets round bends that used to push it onto the pavement, also in the rain.
 - A hard turn takes some speed off, so holding the wheel tightens the bend. Small movements stay calm, and at top speed the car stays easy to control.
 - Phone: full lock comes a little before the end of the steering strip, and the car follows your thumb faster.

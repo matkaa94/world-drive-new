@@ -863,7 +863,8 @@ Skills used: gamedev-craft-audit, threejs-game-ui-designer, and from skills.sh (
 - Shadow map: fades at its edge; 3 samples on phones instead of 5.
 - PC menus: small print at least 13 px from 1000 x 600 on. Garage sign fades from 40 to 26 m.
 - Frame time before and after, same place, one after the other, software renderer: day 263 and 265 ms, night 300 and 289 ms. Not measured on a real graphics card.
-- Not judged yet: how dark the night feels on Matej's phone screen.
+- Matej 2026-12-26: the 2.29 night was too dark on his phone. Fixed the same day with numbers only, no extra frame cost: stronger moon, sky light and exposure (phones 0.08 more), lighter night sky and haze. Road beside the beam 31 to 48 of 255 on the phone layout, the same as at dusk, so there is no dark dip after sunset.
+- Body part prices confirmed by Matej 2026-12-26.
 - Open idea: trees that sway in the real wind.
 
 ## Full lock turns more (2026-12-26, Matej: "steering is very hard on phone, max turn does almost nothing")

@@ -51,7 +51,7 @@ Pinned copy: every change to this file must also refresh /mnt/project-files/worl
 - [x] Real sun — sun position, day and night from your real time and place, stars and clouds
 - [x] Live weather — wet, slippery roads in rain, snow as deep as it really lies, real cloud cover
 - [x] Four seasons — trees follow the real date and latitude: fresh leaves in spring, full green in summer, orange in autumn, bare in winter (website shows one spot in all four)
-- [x] Night — really dark, with headlights that light up the road, glowing street lamps, lit windows and markings that shine back (new light in December 2026)
+- [x] Night — dark but easy to see in, with headlights that light up the road, glowing street lamps, lit windows and markings that shine back (new light in December 2026, then made brighter)
 - [x] Light from the real sky — shadows on the streets, soft shade under cars, warm sunsets, and reflections that match the weather (December 2026)
 - [x] Realistic water — waves from the real wind, rivers flowing downstream, sky and sun reflections, shoreline foam, rain rings, lakes that freeze after a real cold week
 
