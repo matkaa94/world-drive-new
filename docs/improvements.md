@@ -866,6 +866,12 @@ Skills used: gamedev-craft-audit, threejs-game-ui-designer, and from skills.sh (
 - Not judged yet: how dark the night feels on Matej's phone screen.
 - Open idea: trees that sway in the real wind.
 
+## Full lock turns more (2026-12-26, Matej: "steering is very hard on phone, max turn does almost nothing")
+- Measured in his video (rain, strip layout, 14-28 FPS): strip at full left at about 95 km/h for almost 2 s, the car turned 8 to 24 degrees per second and ran out of the bend. The input was fine; the limit in `turnRate` (real tyre grip, minus rain and soft ground) was too low for city corners.
+- `turnExtra`: up to +70 % at full lock up to 144 km/h, falling to +30 % at 288 km/h, in proportion to the steering, so small corrections change little. It costs speed. Getaway 48 in rain at 100 km/h: 18 → 33 degrees after 1 s, 37 → 67 after 2 s.
+- Phone strip: full lock at 85 % of the way, exponent 1.3 → 1.2, thumb followed faster (`steerInput` 18 → 26). A 0.15 s key tap at 100 km/h moves the car 2.1 m sideways (was 1.4 m).
+- Time trials get a little easier; medal times were left as they are.
+
 ## Driving feel pass (2026-12-26, Matej: deep dive with the skills, "visually as well as performance, design, physics, anything")
 Skills used: racing-feel, game-feel (new, from skills.sh), web-game-playtest. On asphalt nothing changed: the test bench gives the same numbers as before for all cars.
 - **Jumps** (`AIR`, `airStep`, `landed`): `drive.air`, `drive.sy` = ground under the car, `drive.y` = the car. The ground is made of 6 m triangles; simply letting go made 30 hops per km. The car takes off only when it would be over 0.3 m above the ground 0.32 s ahead, or over a ledge. In the air: no gas, brakes, grip or water, 13 m/s² down. Code that needs the ground level must use `drive.sy` while `drive.air`. Measured in San Francisco: 3 jumps over 0.5 s on 8.5 km of streets at 80 km/h, 19 at 110 km/h.

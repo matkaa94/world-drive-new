@@ -10,7 +10,12 @@ Nothing a player would notice: "## Next · Internal" with one line that says so.
 Never write anything here that is not true of the live game.
 -->
 
-## Next · No hiccup when the sharpness changes
+## Next · Steering that really turns
+- Full steering turns the car about 75 % more at city speeds, on phones and on computers. At 100 km/h the car now gets round bends that used to push it onto the pavement, also in the rain.
+- A hard turn takes some speed off, so holding the wheel tightens the bend. Small movements stay calm, and at top speed the car stays easy to control.
+- Phone: full lock comes a little before the end of the steering strip, and the car follows your thumb faster.
+
+## 2.32 · 2026-12-26 · No hiccup when the sharpness changes
 - When frames get slow, the game lowers the sharpness of the picture and raises it again later. That change no longer freezes the picture for a moment.
 
 ## 2.31 · 2026-12-26 · Body parts for your car

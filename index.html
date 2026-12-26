@@ -16228,6 +16228,10 @@ function landed(hard, t) {
   audioLand(k);
   if (mode === 'play' && t >= 0.7 && drive.airTop > 0.5) careerPop('Jump ' + t.toFixed(1) + ' s', uTxt(Math.round(Math.hypot(drive.x - drive.airX, drive.z - drive.airZ)) + ' m') + ' far');
 }
+// Turning harder than real tyres could (Matej 2026-12-26: "max turn does almost nothing"): at 100 km/h real grip means a 75 m
+// radius, no city corner is that wide. The further the wheel is turned the more is added, +70 % at full lock up to 144 km/h,
+// less above that so the car stays calm at top speed. It costs speed (updateDrive), so holding full lock tightens the bend.
+function turnExtra(as) { return (0.7 - 0.4 * THREE.MathUtils.clamp((as - 40) / 40, 0, 1)) * Math.abs(finite(drive.steerIn)); }
 // Tightest turn (rad/s) at speed `as`: the steering lock when slow, the tyres when fast, blended without a corner.
 // Full input is exactly this limit. The old wheel-angle steering asked for up to 7x more than the tyres could give,
 // so 14 % of the phone strip was already full steering at 100 km/h and the car kept turning long after letting go.
@@ -16235,13 +16239,13 @@ function turnRate(as) {
   if (as < 0.12) return 0;
   const lock = as / ARC.L * Math.tan(ARC.steerHi || 0.47);
   // weight on the nose: braking helps the car turn in, full power makes it run a little wide
-  const tyres = latGrip(as) * (1 + THREE.MathUtils.clamp(-finite(drive.aLong) * 0.012, -0.06, 0.12)) / Math.max(as, 1);
+  const tyres = latGrip(as) * (1 + turnExtra(as)) * (1 + THREE.MathUtils.clamp(-finite(drive.aLong) * 0.012, -0.06, 0.12)) / Math.max(as, 1);
   return Math.pow(Math.pow(lock, -4) + Math.pow(tyres, -4), -0.25);
 }
 // Steering input after smoothing. Finger: follows it closely. Keys: a steady ramp (slower at speed, so a short tap is a
 // small correction), quicker back to the middle, quickest when changing direction.
 function steerInput(cur, want, analog, as, dt) {
-  if (analog) return THREE.MathUtils.damp(cur, want, 18, dt);
+  if (analog) return THREE.MathUtils.damp(cur, want, 26, dt);
   const v = Math.min(1, as / 40), up = THREE.MathUtils.lerp(9, 6.5, v), back = THREE.MathUtils.lerp(10, 8, v);
   const rate = cur * want < 0 ? up + back : Math.abs(want) > Math.abs(cur) ? up : back;
   return cur + THREE.MathUtils.clamp(want - cur, -rate * dt, rate * dt);
@@ -16352,7 +16356,7 @@ function updateDrive(dt) {
     r += (rT - r) * (1 - Math.exp(-12 * dt));
     beta -= r * dt * (s >= 0 ? 1 : -1);
     beta *= Math.exp(-ARC.gripK * grip * (1 - 0.45 * Math.min(1, soft)) * dt);
-    if (s > 0) s -= Math.abs(r * s) * 0.04 * dt;
+    if (s > 0) s = Math.max(0, s - Math.abs(r * s) * (0.04 + 0.16 * turnExtra(as)) * dt);
   }
   if (Math.abs(beta) > ARC.betaMax) beta = Math.sign(beta) * ARC.betaMax;
   // Never drive into unfinished world: when the map tile or the height data just ahead (or under the
@@ -29133,7 +29137,7 @@ bindDpad($('touch-dpad'));
     if (first) { const c = r.left + r.width / 2; mid = Math.abs(clientX - c) < half * 0.4 ? clientX : c; }
     if (Math.abs(clientX - mid) > half) mid = clientX - Math.sign(clientX - mid) * half;
     const x = (clientX - mid) / half, m = Math.abs(x);
-    const v = m < 0.05 ? 0 : Math.sign(x) * Math.pow((m - 0.05) / 0.95, 1.3);
+    const v = m < 0.05 ? 0 : Math.sign(x) * Math.pow(Math.min(1, (m - 0.05) / 0.8), 1.2); // full lock a little before the end of the strip
     touchCtl.steer = v;
     el.classList.toggle('left', v < -0.1);
     el.classList.toggle('right', v > 0.1);
