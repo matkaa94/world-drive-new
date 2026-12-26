@@ -69,7 +69,7 @@ Pinned copy: every change to this file must also refresh /mnt/project-files/worl
 - [x] Jumps over crests — take a hilltop fast and the car flies, lands on its springs and shows how far it went (December 2026)
 - [x] Grass is not asphalt — soft ground is slower and more slippery, with dust, wheel tracks and its own sound; the SUVs keep their grip there (December 2026)
 - [x] Engine sounds for every kind of car — small car, family car, SUV, six-cylinder, V8 and super car (December 2026)
-- [x] Better steering — the whole steering strip counts now, the car straightens faster when you let go, glancing off a wall no longer stops you dead, hills slow you down and speed you up, and one thumb can roll from gas to handbrake to drift (December 2026)
+- [x] Better steering — full lock turns the car about 75 % more at city speeds, the whole steering strip counts, the car straightens faster when you let go, glancing off a wall no longer stops you dead, hills slow you down and speed you up, and one thumb can roll from gas to handbrake to drift (December 2026)
 - [x] 16 cars — our own Orvan range with made-up names, from the small Hop 36 (160 km/h) to the Overdrive 48S (342 km/h), with spinning and steering wheels, headlights, brake lights and dents; pick yours on the main screen (Dec 2026)
 - [x] Car dealer — start with the slowest car and buy better ones with career money at real car dealers on the map (Dec 2026)
 - [x] Rounder cars on springs — all cars and traffic have softer shapes; the body leans in bends, dips when you brake and shakes after a crash (December 2026)
