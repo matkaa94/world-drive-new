@@ -2243,15 +2243,15 @@ const skyMat = new THREE.ShaderMaterial({
       float y = d.y, h = clamp(y, 0.0, 1.0);
       float dayK = smoothstep(0.04, 0.32, uT);
       float nightK = 1.0 - smoothstep(0.0, 0.08, uT);
-      vec3 zen = mix(mix(vec3(0.13, 0.19, 0.42), vec3(0.19, 0.41, 0.80), dayK), vec3(0.012, 0.019, 0.055), nightK);
+      vec3 zen = mix(mix(vec3(0.13, 0.19, 0.42), vec3(0.19, 0.41, 0.80), dayK), vec3(0.022, 0.034, 0.088), nightK);
       float sw = dot(normalize(d.xz + 1e-5), normalize(uSun.xz + 1e-5)) * 0.5 + 0.5; // 1 = towards the sun
-        vec3 hor = mix(mix(mix(vec3(0.47, 0.45, 0.60), vec3(0.98, 0.62, 0.38), sw * sw), vec3(0.69, 0.79, 0.91), dayK), vec3(0.055, 0.07, 0.125), nightK), hz = hor;
+        vec3 hor = mix(mix(mix(vec3(0.47, 0.45, 0.60), vec3(0.98, 0.62, 0.38), sw * sw), vec3(0.69, 0.79, 0.91), dayK), vec3(0.085, 0.105, 0.175), nightK), hz = hor;
       vec3 sd3 = normalize(uSun);
       float sd = max(dot(d, sd3), 0.0);
       float low = (1.0 - dayK) * (1.0 - nightK);
       hor = mix(hor, vec3(1.0, 0.62, 0.34), low * pow(sd, 3.0) * 0.7);
       vec3 col = mix(hor, zen, pow(h, 0.55));
-      vec3 grey = mix(vec3(0.60, 0.63, 0.67), vec3(0.06, 0.07, 0.09), nightK);
+      vec3 grey = mix(vec3(0.60, 0.63, 0.67), vec3(0.09, 0.103, 0.13), nightK);
       col = mix(col, grey * mix(0.92, 1.05, h), uGrey);
       float up = smoothstep(-0.04, 0.02, sd3.y) * (1.0 - nightK * 0.9);
       vec3 sunCol = mix(vec3(1.0, 0.58, 0.28), vec3(1.0, 0.96, 0.88), dayK);
@@ -2294,14 +2294,14 @@ scene.add(skyDome);
 const SKY_COL = `vec3 skyCol(vec3 d){
         float y = max(d.y, 0.0), h = y;
         float dayK = smoothstep(0.04, 0.32, uT), nightK = 1.0 - smoothstep(0.0, 0.08, uT);
-        vec3 zen = mix(mix(vec3(0.13, 0.19, 0.42), vec3(0.19, 0.41, 0.80), dayK), vec3(0.012, 0.019, 0.055), nightK);
+        vec3 zen = mix(mix(vec3(0.13, 0.19, 0.42), vec3(0.19, 0.41, 0.80), dayK), vec3(0.022, 0.034, 0.088), nightK);
         float sw = dot(normalize(d.xz + 1e-5), normalize(uSun.xz + 1e-5)) * 0.5 + 0.5; // 1 = towards the sun
-        vec3 hor = mix(mix(mix(vec3(0.47, 0.45, 0.60), vec3(0.98, 0.62, 0.38), sw * sw), vec3(0.69, 0.79, 0.91), dayK), vec3(0.055, 0.07, 0.125), nightK), hz = hor;
+        vec3 hor = mix(mix(mix(vec3(0.47, 0.45, 0.60), vec3(0.98, 0.62, 0.38), sw * sw), vec3(0.69, 0.79, 0.91), dayK), vec3(0.085, 0.105, 0.175), nightK), hz = hor;
         vec3 sd3 = normalize(uSun); float sd = max(dot(d, sd3), 0.0);
         float low = (1.0 - dayK) * (1.0 - nightK);
         hor = mix(hor, vec3(1.0, 0.62, 0.34), low * pow(sd, 3.0) * 0.7);
         vec3 col = mix(hor, zen, pow(h, 0.55));
-        vec3 grey = mix(vec3(0.60, 0.63, 0.67), vec3(0.06, 0.07, 0.09), nightK);
+        vec3 grey = mix(vec3(0.60, 0.63, 0.67), vec3(0.09, 0.103, 0.13), nightK);
         col = mix(col, grey * mix(0.92, 1.05, h), uGrey);
         #ifdef WATER_LQ
         float cl = clamp(uCloud, 0.0, 1.0) * 0.55 * smoothstep(0.0, 0.16, y);
@@ -24120,8 +24120,8 @@ function updateDayNight(dt) {
   // around sunset the haze is warm towards the sun and violet away from it, so its colour follows where the camera looks
   camera.getWorldDirection(_fogV);
   const sv = skyMat.uniforms.uSun.value, sw = 0.5 + 0.5 * (_fogV.x * sv.x + _fogV.z * sv.z) / Math.max(1e-4, Math.hypot(_fogV.x, _fogV.z) * Math.hypot(sv.x, sv.z));
-  _fogA.setRGB(0.47, 0.45, 0.60).lerp(_fogB.setRGB(0.98, 0.62, 0.38), sw * sw).lerp(_fogB.setRGB(0.69, 0.79, 0.91), dayK).lerp(_fogB.setRGB(0.055, 0.07, 0.125), nightK);
-  _fogA.lerp(_fogB.setRGB(0.6, 0.63, 0.67).lerp(_fogC.setRGB(0.06, 0.07, 0.09), nightK), grey);
+  _fogA.setRGB(0.47, 0.45, 0.60).lerp(_fogB.setRGB(0.98, 0.62, 0.38), sw * sw).lerp(_fogB.setRGB(0.69, 0.79, 0.91), dayK).lerp(_fogB.setRGB(0.085, 0.105, 0.175), nightK);
+  _fogA.lerp(_fogB.setRGB(0.6, 0.63, 0.67).lerp(_fogC.setRGB(0.09, 0.103, 0.13), nightK), grey);
   // _fogA is in the sky shader's sRGB design space; fog/background colours are linear
   _fogA.r = Math.pow(_fogA.r, 2.2); _fogA.g = Math.pow(_fogA.g, 2.2); _fogA.b = Math.pow(_fogA.b, 2.2);
   scene.fog.color.copy(_fogA);
@@ -24135,20 +24135,20 @@ function updateDayNight(dt) {
     sun.intensity = day;
     sun.color.setRGB(1, 0.62 + 0.33 * dayK, 0.32 + 0.52 * dayK);
   } else { // moon: comes in once the sun is gone
-    sun.intensity = 0.2 * nightK * (1 - grey * 0.7);
+    sun.intensity = 0.45 * nightK * (1 - grey * 0.7);
     sun.color.setRGB(0.55, 0.68, 1);
     sun.userData.dir.set(0.25, 0.55, 0.2).normalize();
   }
   if (!renderer.shadowMap.enabled) sun.intensity *= 0.8;
   // the rest comes from the sky picture (updateSkyLight); these two only lift the darkest corners
-  hemi.intensity = 0.36 - 0.2 * nightK;
+  hemi.intensity = 0.36 + 0.14 * nightK;
   hemi.color.setRGB(0.70, 0.75, 0.84).lerp(_fogB.setRGB(0.30, 0.38, 0.62), nightK);
   hemi.groundColor.setRGB(0.26, 0.22, 0.18).lerp(_fogB.setRGB(0.10, 0.08, 0.08), nightK);
   amb.intensity = 0.16 - 0.06 * nightK;
   amb.color.setRGB(0.6, 0.62, 0.68).lerp(_fogB.setRGB(0.32, 0.36, 0.55), nightK);
-  scene.environmentIntensity = 1.45 + 0.1 * grey * (1 - nightK) + 0.35 * nightK;
-  // the eye opens up a little in dull light and at night
-  renderer.toneMappingExposure = 1.0 + 0.18 * (1 - dayK) + 0.14 * grey + 0.24 * nightK;
+  scene.environmentIntensity = 1.45 + 0.1 * grey * (1 - nightK) + 2 * nightK;
+  // the eye opens up in dull light and at night: you must see the road beside your headlights (Matej, 2.29 was too dark)
+  renderer.toneMappingExposure = 1.0 + 0.18 * (1 - dayK) + 0.14 * grey + (phoneUi ? 0.48 : 0.4) * nightK; // phones: often used in a lit room
   retroU.value = 0.34 * nightK * (1 - 0.75 * wxU.wet.value);
   updateNewBldLight.bounce = (0.12 + day * 0.27) * (1 - nightK);
   // haze reaches full fog colour before the edge of the built world, so the world melts into the sky
