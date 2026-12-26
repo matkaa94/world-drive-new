@@ -1076,6 +1076,34 @@ the screen. High keeps the full canvas and only changes the composer's buffers (
 always the limit, the real sharpness is `dynRes.pr`; use `screenRect()`, never the canvas' own rectangle; after a `setViewport` on the
 screen call `fitPicture()`; sizes in drawn pixels take `pictureScale()`.
 
+## Phone FPS from a video (2026-12-26, Matej: "Mostly around 30fps while driving ... make it smooth again")
+The speed display in his video (version 2.32, night, rain, Medium): 15-25 FPS, frames of 40-65 ms, the game's own work 20-33 ms of that.
+Half the pixels gave 25 instead of 22 FPS, and the frame time did not follow the draw calls (136 to 684). So the main thread is the likely limit:
+in a copy of that drive (`drive2.js`) the browser's main lane is also busy twice as long as the game's own code.
+2.25, 2.28, 2.29 and 2.32 cost the same to draw (208-221 ms per picture in the software renderer): the new light was not the cause.
+
+Copy of the drive: phone layout 914 x 411 at 2.625, night, rain, ghost skill, route, 110 km/h, processor slowed 3 times. Live 2.34 (6 runs) against
+new (2 runs of the final state):
+
+| | before | after |
+|---|---|---|
+| FPS | 15.1-19.6, median 18 | 23-25 |
+| Draw calls per frame | 470-560 | about 315 |
+| Main thread per frame | 51-66 ms | 39-43 ms |
+| View distance (fog, average) | about 615 m | about 590 m |
+
+- **Two faults from speed pass 3.** The share of long frames for map building started at 40 ms per frame, so it ran on a phone all the time: now only over 80 ms.
+  And squares were grouped only with fast frames and a short queue, which a phone never has: now up to 80 ms per frame and 80 waiting jobs.
+- **Shader order** (`setOpaqueSort`, `shaderNo`): solid things are drawn shader by shader, 98 -> 67 changes per frame.
+- **Lamps that never shine** (`lampSpots` over `lampShadows()`) are invisible, so shaders do not count them.
+- **Page:** the ghost glow moves only its opacity (a moving `box-shadow` is painted in every frame), XP and fuel bars use `transform`, the turn sign
+  keeps its pictures while the metres change. Round map every 3rd frame when frames are slow. Moon shadows every 4th frame on slow phones.
+- **Sharpness:** a lower one is only undone at a steady 30 FPS (a locked screen), not whenever a busy street hid the gain.
+- **Fog:** a square that is only being grouped counts as finished, or the fog moves in front of it.
+- **Speed display:** `page` = browser work after the game's code, `chip` = graphics card time (EXT_disjoint_timer_query_webgl2, n/a where missing).
+  If `chip` is near the frame time in the next video, the graphics chip is the limit after all; then shaders and shadows are next.
+- [ ] Real FPS on Matej's phone after this.
+
 ## PC lag pass (2026-12-24, Matej: "fps or it lags quite often. more than on phone it seems. do a deep dive")
 Measured in headless Chromium, 1600 x 900, PC layout, city centre at 110 km/h, graphics card work left out. FPS on a real PC still to be reported by Matej.
 - [x] Lamps: a computer has 17 point lights + 4 spotlights, and every lit pixel worked all of them out, also by day at intensity 0. `lights_fragment_begin` / `lights_pars_begin` are patched before the first shader (top of the renderer code) to skip lamps without light. Same pixels by day and night. **Check on a three.js update.**

@@ -10,7 +10,13 @@ Nothing a player would notice: "## Next · Internal" with one line that says so.
 Never write anything here that is not true of the live game.
 -->
 
-## Next · Brighter nights
+## Next · Smoother driving on phones
+- Phones have less to do in every frame: the city is drawn in about 40 % fewer pieces, and the round map, the turn sign and the glowing buttons cost less. In our test, slowed down to the speed of a phone, a rainy night drive went from about 18 to 24 frames per second.
+- Building the map no longer takes extra time from every frame while you drive.
+- When the game lowers the sharpness to stay smooth, it no longer jumps back up in the middle of a busy street.
+- The speed display (Settings) shows two new numbers: how long the page and, where your device tells us, the graphics chip need for a frame.
+
+## 2.34 · 2026-12-26 · Brighter nights
 - Nights are brighter, most of all on phones: you can see the road beside your headlights, the pavements and the houses. It is still clearly night, with stars, lit windows and a visible headlight beam.
 - The same goes for night in rain, snow and fog. Day and sunset look as before.
 
